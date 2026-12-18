@@ -1,3 +1,12 @@
+lilURL 0.1.5
+
+* needs PHP 8.3, the one version both MediaWiki LTS releases run on
+  (1.43: 8.1 to 8.3, 1.47: 8.3 to 8.5)
+* every query is a prepared statement (mysqli's execute_query)
+* declared types everywhere; the next-id arithmetic is one tested function
+* a new link is printed correctly when lilURL lives in a subdirectory
+* mysql.php-sample starts with <?php, not the short tag <?
+
 lilURL 0.1.4
 
 * short ids must be letters and digits (the old filter matched anything)

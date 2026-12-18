@@ -11,6 +11,8 @@ Thanks to http://github.com/gbremer for importing into github  http://github.com
 
 -----------------------------------------------------------------------
 
+Needs PHP 8.3 or later, with its mysqli extension.
+
 To install:
 0. $ git clone https://github.com/thunderrabbit/lilurl.git [site_root_dir_name]
    For me, that is $ git clone https://github.com/thunderrabbit/lilurl.git ~/art.robnugen.com
