@@ -1,37 +1,49 @@
 <?php /* lilurl.php ( lilURL class file ) */
 
+declare(strict_types=1);
+
 class lilURL
 {
-	private $mysqli;
+	// what get_id(), get_url() and get_last_id() answer when there is nothing to find
+	public const int NOT_FOUND = -1;
 
-	// constructor
-	function __construct()
+	// an id is letters and digits, nothing else
+	private const string ID_PATTERN = '/^[a-zA-Z0-9]+$/D';
+
+	// the characters an automatic id counts through, in order
+	private const string DIGITS = '0123456789abcdefghijklmnopqrstuvwxyz';
+
+	private readonly mysqli $mysqli;
+
+	public function __construct()
 	{
 		// open mysql connection (a failure throws or returns false: see query() below)
 		try
 		{
-			$this->mysqli = mysqli_connect(MYSQL_HOST, MYSQL_USER, MYSQL_PASS, MYSQL_DB);
+			$mysqli = mysqli_connect(MYSQL_HOST, MYSQL_USER, MYSQL_PASS, MYSQL_DB);
 		}
-		catch ( mysqli_sql_exception $e )
+		catch ( mysqli_sql_exception )
 		{
-			$this->mysqli = false;
+			$mysqli = false;
 		}
 
-		if ( !$this->mysqli )
+		if ( !$mysqli )
 		{
 			die('Could not connect to database');
 		}
+
+		$this->mysqli = $mysqli;
 	}
 
 	// true if $id is the kind of id lilURL hands out: letters and digits only
-	static function is_valid_id($id)
+	public static function is_valid_id(mixed $id): bool
 	{
-		return is_string($id) && preg_match('/^[a-zA-Z0-9]+$/D', $id) === 1;
+		return is_string($id) && preg_match(self::ID_PATTERN, $id) === 1;
 	}
 
 	// the id asked for by a mod_rewrite style address such as /abc?from=mail
 	// (the last part of the path; whatever follows a ? is not part of the id)
-	static function id_from_uri($uri)
+	public static function id_from_uri(string $uri): string
 	{
 		$path = explode('?', $uri, 2)[0];
 		$parts = explode('/', $path);
@@ -46,23 +58,23 @@ class lilURL
 	// https://www.mydomain.com/wiki/Page, and nothing on any other host.
 	// (looking for the string anywhere in the url is not enough:
 	//  https://elsewhere.example/?mydomain.com/wiki/ contains it too)
-	static function url_is_allowed($url, $allowed_strings)
+	public static function url_is_allowed(string $url, array $allowed_strings): bool
 	{
 		// no strings to check, so don't worry
-		if ( !count($allowed_strings) )
+		if ( !$allowed_strings )
 		{
 			return true;
 		}
 
 		// browsers read a backslash as /, which moves the host; and user@host hides the real one
 		$parts = parse_url($url);
-		if ( !is_array($parts) || !isset($parts['host']) || isset($parts['user']) || strpos($url, '\\') !== false )
+		if ( !is_array($parts) || !isset($parts['host']) || isset($parts['user']) || str_contains($url, '\\') )
 		{
 			return false;
 		}
 
 		$host = strtolower($parts['host']);
-		$path = strtolower(isset($parts['path']) ? $parts['path'] : '/');
+		$path = strtolower($parts['path'] ?? '/');
 
 		foreach ( $allowed_strings as $as )
 		{
@@ -71,7 +83,7 @@ class lilURL
 			$as_host = ($slash === false) ? $as : substr($as, 0, $slash);
 			$as_path = ($slash === false) ? '/' : substr($as, $slash);
 
-			$host_ok = ($host == $as_host || str_ends_with($host, '.'.$as_host));
+			$host_ok = ($host === $as_host || str_ends_with($host, '.'.$as_host));
 
 			if ( $host_ok && str_starts_with($path, $as_path) )
 			{
@@ -82,17 +94,37 @@ class lilURL
 		return false;
 	}
 
+	// the id that comes after $id.  Each character counts up through 0-9 and then
+	// a-z, and the id works like an odometer: after z comes 00, after 0z comes 10.
+	// (a character that is neither is treated as z: it rolls over to 0)
+	public static function id_after(string $id): string
+	{
+		for ( $pos = strlen($id) - 1; $pos >= 0; $pos-- )
+		{
+			$digit = strpos(self::DIGITS, $id[$pos]);
+
+			if ( $digit !== false && $digit < strlen(self::DIGITS) - 1 )
+			{
+				// count this character up one, and set every one after it back to 0
+				return substr($id, 0, $pos).self::DIGITS[$digit + 1].str_repeat('0', strlen($id) - $pos - 1);
+			}
+		}
+
+		// every character was already at z, so start again one character longer
+		return str_repeat('0', strlen($id) + 1);
+	}
+
 	// run a query as a prepared statement, with one of $values for each ? in it:
 	// the values travel apart from the SQL, so nothing in them can be read as SQL.
 	// returns the rows found (or true, for an INSERT), or false if the query failed
 	//
 	// (mysqli reports a failure by throwing, unless whatever loaded this class turned
 	//  that off, as MediaWiki does; then it returns false.  Both end up as false here)
-	private function query($q, $values = array())
+	private function query(string $q, array $values = []): mysqli_result|bool
 	{
 		try
 		{
-			return mysqli_execute_query($this->mysqli, $q, $values);
+			return $this->mysqli->execute_query($q, $values);
 		}
 		catch ( mysqli_sql_exception $e )
 		{
@@ -102,169 +134,90 @@ class lilURL
 	}
 
 	// return the first column of the first row a query finds (or -1 if it finds none)
-	private function first_value($q, $values = array())
+	private function first_value(string $q, array $values = []): string|int
 	{
 		$result = $this->query($q, $values);
-		$row = $result ? mysqli_fetch_row($result) : null;
+		$row = ($result instanceof mysqli_result) ? $result->fetch_row() : null;
 
-		return $row ? $row[0] : -1;
+		return $row ? (string) $row[0] : self::NOT_FOUND;
 	}
 
 	// return the id for a given url (or -1 if the url doesn't exist)
-	function get_id($url)
+	public function get_id(string $url): string|int
 	{
-		return $this->first_value('SELECT id FROM '.URL_TABLE.' WHERE (url=?)', array($url));
+		return $this->first_value('SELECT id FROM '.URL_TABLE.' WHERE (url=?)', [$url]);
 	}
 
 	// return the url for a given id (or -1 if the id doesn't exist)
-	function get_url($id)
+	public function get_url(string $id): string|int
 	{
-		return $this->first_value('SELECT url FROM '.URL_TABLE.' WHERE (id=?)', array($id));
+		return $this->first_value('SELECT url FROM '.URL_TABLE.' WHERE (id=?)', [$id]);
 	}
-	
-	// add a url to the database
-	function add_url($url, $manual_id = NULL, &$msg = NULL)	{
-		// check to see if the url's already in there
-		$existing_id = $this->get_id($url);
-		
-		// if it is, return true
-		if ( $existing_id != -1 ) {
+
+	// add a url to the database, under $manual_id if that is given and still free.
+	// $msg is set when there is something to tell the user even though it worked
+	public function add_url(string $url, ?string $manual_id = null, ?string &$msg = null): bool
+	{
+		// if the url's already in there, there is nothing to add
+		if ( $this->get_id($url) !== self::NOT_FOUND )
+		{
 			$msg = "That URL already has a lil' URL:";
 			return true;
-		} else {
-		        // otherwise, put it in
-		
-			if($manual_id) {
-				if($this->get_url($manual_id) == -1) {
-					$manual = 'true';
-				} else {
-					$msg = $manual_id . " already used in DB.";
-					$manual = 'false';
-				}
-			} else {
-				$manual = 'false';
-			}
-
-			// according to what happened above, test to see if we will use the user-provided manual_id or not
-			if($manual == 'true') {
-				$new_id = $manual_id;
-			} else {
-				$new_id = $this->get_next_id();
-			}
-
-			$q = 'INSERT INTO '.URL_TABLE.' (id, url, manual, date) VALUES (?, ?, ?, NOW())';
-
-			return $this->query($q, array($new_id, $url, $manual));
 		}
+
+		// use the user-provided id only if nothing else has it
+		$manual = false;
+
+		if ( $manual_id !== null && $manual_id !== '' )
+		{
+			if ( $this->get_url($manual_id) === self::NOT_FOUND )
+			{
+				$manual = true;
+			}
+			else
+			{
+				$msg = $manual_id.' already used in DB.';
+			}
+		}
+
+		$new_id = $manual ? $manual_id : $this->get_next_id();
+
+		$q = 'INSERT INTO '.URL_TABLE.' (id, url, manual, date) VALUES (?, ?, ?, NOW())';
+
+		return $this->query($q, [$new_id, $url, $manual ? 'true' : 'false']) === true;
 	}
 
-	// return the most recent id (or -1 if no ids exist)
-	function get_last_id()
-	{	
-		return $this->first_value('SELECT id FROM '.URL_TABLE.' where manual = "false" ORDER BY date DESC   LIMIT 1');
-	}	
-
-	// return the next id
-	function get_next_id($last_id = NULL)
+	// return the most recent id that lilURL picked itself (or -1 if there is none)
+	public function get_last_id(): string|int
 	{
+		return $this->first_value('SELECT id FROM '.URL_TABLE.' WHERE manual = ? ORDER BY date DESC LIMIT 1', ['false']);
+	}
 
-		// if the last id is NULL(not sent), then look to DB
-		if($last_id == NULL) {
-			$last_id = $this->get_Last_id();
-		}
+	// return the next id lilURL would pick
+	public function get_next_id(): string
+	{
+		$last_id = $this->get_last_id();
 
-		// if the last id is -1 (non-existant), start at the begining with 0
-		if ( $last_id == -1 ) {
-			$next_id = 0;
-		} else {
-			// loop through the id string until we find a character to increment
-			for ( $x = 1; $x <= strlen($last_id); $x++ )
-			{
-				$pos = strlen($last_id) - $x;
+		// with no ids yet, start at the beginning with 0
+		$next_id = ($last_id === self::NOT_FOUND) ? '0' : self::id_after((string) $last_id);
 
-				if ( $last_id[$pos] != 'z' )
-				{
-					$next_id = $this->increment_id($last_id, $pos);
-					break; // <- kill the for loop once we've found our char
-				}
-			}
-
-			// if every character was already at its max value (z),
-			// append another character to the string
-			if ( !isSet($next_id) )
-			{
-				$next_id = $this->append_id($last_id);
-			}
-		}
-
-		// check to see if the $next_id we made already exists, and if it does, 
-		// loop the function until we find one that doesn't
+		// if the id we made already exists, keep counting until we find one that doesn't
 		//
 		// (this is basically a failsafe to get around the potential dangers of
 		//  my kludgey use of a timestamp to pick the most recent id)
-
-		$next_id = (string) $next_id;
-
-		if ( $this->get_url($next_id) != -1 ) {
-			$next_id = $this->get_next_id($next_id);
+		while ( $this->get_url($next_id) !== self::NOT_FOUND )
+		{
+			$next_id = self::id_after($next_id);
 		}
 
 		return $next_id;
 	}
 
-	// make every character in the string 0, and then add an additional 0 to that
-	function append_id($id)
-	{
-		for ( $x = 0; $x < strlen($id); $x++ ) {
-			$id[$x] = 0;
-		}
-
-		$id .= 0;
-
-		return $id;
-	}
-
-	// increment a character to the next alphanumeric value and return the modified id
-	function increment_id($id, $pos)
-	{		
-		$char = $id[$pos];
-		
-		// add 1 to numeric values
-		if ( is_numeric($char) )
-		{
-			if ( $char < 9 )
-			{
-				$new_char = $char + 1;
-			}
-			else // if we're at 9, it's time to move to the alphabet
-			{
-				$new_char = 'a';
-			}
-		}
-		else // move it up the alphabet
-		{
-			$new_char = chr(ord($char) + 1);
-		}
-
-		$id[$pos] = $new_char;
-		
-		// set all characters after the one we're modifying to 0
-		if ( $pos != (strlen($id) - 1) )
-		{
-			for ( $x = ($pos + 1); $x < strlen($id); $x++ )
-			{
-				$id[$x] = 0;
-			}
-		}
-
-		return $id;
-	}
-
 }
 
-function print_rob($what)
+function print_rob(mixed $what): void
 {
-	echo "<pre>";
+	echo '<pre>';
 	print_r($what);
-	echo "</pre>";
+	echo '</pre>';
 }

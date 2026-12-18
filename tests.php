@@ -61,5 +61,16 @@ check('host and slash allows any path', true, lilURL::url_is_allowed('https://my
 check('second string in the list',     true,  lilURL::url_is_allowed('https://b.example/x', array('a.example/', 'b.example/')));
 check('empty list allows everything',  true,  lilURL::url_is_allowed('https://evil.example/', array()));
 
+// automatic ids count up through 0-9 then a-z, like an odometer
+foreach ( array(
+	'0' => '1', '8' => '9', '9' => 'a', 'a' => 'b', 'y' => 'z', 'z' => '00',
+	'09' => '0a', '0z' => '10', '19' => '1a', 'az' => 'b0', 'zz' => '000',
+	'z9' => 'za', 'zzz' => '0000', '1zz' => '200', 'c16' => 'c17', '9z' => 'a0', '99' => '9a',
+) as $id => $after )
+{
+	check("id after $id", $after, lilURL::id_after((string) $id));
+}
+check('id after a character that is not a digit', 'b0', lilURL::id_after('aZ'));
+
 echo $failures ? "\n$failures FAILED\n" : "\nall ok\n";
 exit($failures ? 1 : 0);
