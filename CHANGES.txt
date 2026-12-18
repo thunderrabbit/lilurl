@@ -8,6 +8,9 @@ lilURL 0.2.0
   index.php there keeps it running in the meantime:
       <?php require __DIR__.'/wwwroot/index.php';
   If your .htaccess had changes of your own, move them to wwwroot/.htaccess
+* the page tells browsers not to frame it, not to guess content types, and
+  to run no scripts (X-Frame-Options, X-Content-Type-Options and a
+  Content-Security-Policy)
 
 lilURL 0.1.6
 

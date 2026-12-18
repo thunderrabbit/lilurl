@@ -6,6 +6,17 @@ declare(strict_types=1);
 require_once __DIR__.'/../includes/conf.php'; // <- site-specific settings
 require_once __DIR__.'/../includes/lilurl.php'; // <- lilURL class file
 
+// ask the browser to be strict with whatever this script sends:
+// take the content type as given, instead of guessing at it
+header('X-Content-Type-Options: nosniff');
+// never show this page inside a frame, where another site could
+// lay its own page over the form and borrow the visitor's clicks and typing
+header('X-Frame-Options: DENY');
+// load and run nothing but what this page needs: its own inline style, a favicon,
+// and forms that post back here.  No script at all, so one that sneaks in can't run
+header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; "
+	."form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+
 // make text safe to print inside the page
 function h(string|int $text): string
 {
