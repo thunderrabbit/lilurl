@@ -136,8 +136,7 @@ else // if the form hasn't been submitted, look for an id to redirect to
 	}
 	elseif ( REWRITE ) // check the URI if we're using mod_rewrite
 	{
-		$explodo = explode('/', $_SERVER['REQUEST_URI']);
-		$id = $explodo[count($explodo)-1];
+		$id = lilURL::id_from_uri($_SERVER['REQUEST_URI']);
 	}
 	else // otherwise, just make it empty
 	{

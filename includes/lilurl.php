@@ -17,6 +17,16 @@ class lilURL
 		return is_string($id) && preg_match('/^[a-zA-Z0-9]+$/D', $id) === 1;
 	}
 
+	// the id asked for by a mod_rewrite style address such as /abc?from=mail
+	// (the last part of the path; whatever follows a ? is not part of the id)
+	static function id_from_uri($uri)
+	{
+		$path = explode('?', $uri, 2)[0];
+		$parts = explode('/', $path);
+
+		return $parts[count($parts) - 1];
+	}
+
 	// return the id for a given url (or -1 if the url doesn't exist)
 	function get_id($url)
 	{

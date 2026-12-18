@@ -36,5 +36,13 @@ check('id with a dot',       false, lilURL::is_valid_id('index.php'));
 check('id with a newline',   false, lilURL::is_valid_id("abc\n"));
 check('id that is no string', false, lilURL::is_valid_id(false));
 
+// the id is the last part of the path; a query string is not part of it
+check('id from a short link',        'abc', lilURL::id_from_uri('/abc'));
+check('id with a query string',      'abc', lilURL::id_from_uri('/abc?fbclid=IwAR0x'));
+check('id in a subdirectory',        'abc', lilURL::id_from_uri('/lil/abc?x=1/2'));
+check('no id at the site root',      '',    lilURL::id_from_uri('/'));
+check('no id at the root with query', '',   lilURL::id_from_uri('/?id'));
+check('no id in an empty address',   '',    lilURL::id_from_uri(''));
+
 echo $failures ? "\n$failures FAILED\n" : "\nall ok\n";
 exit($failures ? 1 : 0);
