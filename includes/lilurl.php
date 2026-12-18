@@ -7,8 +7,20 @@ class lilURL
 	// constructor
 	function __construct()
 	{
-		// open mysql connection
-		$this->mysqli = mysqli_connect(MYSQL_HOST, MYSQL_USER, MYSQL_PASS, MYSQL_DB) or die('Could not connect to database');
+		// open mysql connection (a failure throws or returns false: see query() below)
+		try
+		{
+			$this->mysqli = mysqli_connect(MYSQL_HOST, MYSQL_USER, MYSQL_PASS, MYSQL_DB);
+		}
+		catch ( mysqli_sql_exception $e )
+		{
+			$this->mysqli = false;
+		}
+
+		if ( !$this->mysqli )
+		{
+			die('Could not connect to database');
+		}
 	}
 
 	// true if $id is the kind of id lilURL hands out: letters and digits only
@@ -70,39 +82,44 @@ class lilURL
 		return false;
 	}
 
+	// run a query as a prepared statement, with one of $values for each ? in it:
+	// the values travel apart from the SQL, so nothing in them can be read as SQL.
+	// returns the rows found (or true, for an INSERT), or false if the query failed
+	//
+	// (mysqli reports a failure by throwing, unless whatever loaded this class turned
+	//  that off, as MediaWiki does; then it returns false.  Both end up as false here)
+	private function query($q, $values = array())
+	{
+		try
+		{
+			return mysqli_execute_query($this->mysqli, $q, $values);
+		}
+		catch ( mysqli_sql_exception $e )
+		{
+			error_log('lilURL: '.$e->getMessage());
+			return false;
+		}
+	}
+
+	// return the first column of the first row a query finds (or -1 if it finds none)
+	private function first_value($q, $values = array())
+	{
+		$result = $this->query($q, $values);
+		$row = $result ? mysqli_fetch_row($result) : null;
+
+		return $row ? $row[0] : -1;
+	}
+
 	// return the id for a given url (or -1 if the url doesn't exist)
 	function get_id($url)
 	{
-
-		$url = mysqli_real_escape_string($this->mysqli,$url);
-		$q = 'SELECT id FROM '.URL_TABLE.' WHERE (url="'.$url.'")';
-		$result = mysqli_query($this->mysqli,$q);
-
-		if($result && mysqli_num_rows($result)) {
-			$row = mysqli_fetch_array($result);
-			return $row['id'];
-		}
-		else
-		{
-			return -1;
-		}
+		return $this->first_value('SELECT id FROM '.URL_TABLE.' WHERE (url=?)', array($url));
 	}
 
 	// return the url for a given id (or -1 if the id doesn't exist)
 	function get_url($id)
 	{
-		$id = mysqli_real_escape_string($this->mysqli,$id);
-		$q = 'SELECT url FROM '.URL_TABLE.' WHERE (id="'.$id.'")';
-		$result = mysqli_query($this->mysqli,$q);
-
-		if($result && mysqli_num_rows($result)) {
-			$row = mysqli_fetch_array($result);
-			return $row['url'];
-		}
-		else
-		{
-			return -1;
-		}
+		return $this->first_value('SELECT url FROM '.URL_TABLE.' WHERE (id=?)', array($id));
 	}
 	
 	// add a url to the database
@@ -135,30 +152,16 @@ class lilURL
 				$new_id = $this->get_next_id();
 			}
 
-			$new_id = mysqli_real_escape_string($this->mysqli,$new_id);
-			$url = mysqli_real_escape_string($this->mysqli,$url);
+			$q = 'INSERT INTO '.URL_TABLE.' (id, url, manual, date) VALUES (?, ?, ?, NOW())';
 
-			$q = 'INSERT INTO '.URL_TABLE.' (id, url, manual, date) VALUES ("'.$new_id.'", "'.$url.'", "'.$manual.'", NOW())';
-
-			return mysqli_query($this->mysqli,$q);
+			return $this->query($q, array($new_id, $url, $manual));
 		}
 	}
 
 	// return the most recent id (or -1 if no ids exist)
 	function get_last_id()
 	{	
-		$q = 'SELECT id FROM '.URL_TABLE.' where manual = "false" ORDER BY date DESC   LIMIT 1';
-		$result = mysqli_query($this->mysqli,$q);
-
-		if ($result && mysqli_num_rows($result) )
-		{
-			$row = mysqli_fetch_array($result);
-			return $row['id'];
-		}
-		else
-		{
-			return -1;
-		}
+		return $this->first_value('SELECT id FROM '.URL_TABLE.' where manual = "false" ORDER BY date DESC   LIMIT 1');
 	}	
 
 	// return the next id
@@ -200,11 +203,9 @@ class lilURL
 		// (this is basically a failsafe to get around the potential dangers of
 		//  my kludgey use of a timestamp to pick the most recent id)
 
-		$next_id = mysqli_real_escape_string($this->mysqli,$next_id);
-		$q = 'SELECT id FROM '.URL_TABLE.' WHERE (id="'.$next_id.'")';
-		$result = mysqli_query($this->mysqli, $q);
-		
-		if($result && mysqli_num_rows($result)) {
+		$next_id = (string) $next_id;
+
+		if ( $this->get_url($next_id) != -1 ) {
 			$next_id = $this->get_next_id($next_id);
 		}
 
