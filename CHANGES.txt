@@ -1,3 +1,12 @@
+lilURL 0.1.4
+
+* short ids must be letters and digits (the old filter matched anything)
+* a query string after a short link no longer breaks it
+* $allowed_strings is checked against the URL's host and path,
+  not looked for anywhere in the URL
+* everything printed into the page is escaped
+* tests.php checks the parts that need no database: php tests.php
+
 lilURL 0.1.3
 
 * Upgrade to work with PHP 8.1
