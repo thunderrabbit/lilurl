@@ -1,3 +1,14 @@
+lilURL 0.2.0
+
+* the files visitors need (index.php and .htaccess) now live in wwwroot/.
+  Point the web server there, and includes/, .git and lilurl.sql are no
+  longer inside what it serves
+* upgrading: after pulling, change the site's web directory to wwwroot/.
+  Until you do, the site has no index.php at its old root.  A one-line
+  index.php there keeps it running in the meantime:
+      <?php require __DIR__.'/wwwroot/index.php';
+  If your .htaccess had changes of your own, move them to wwwroot/.htaccess
+
 lilURL 0.1.6
 
 * making a new lil' URL takes a password; its hash goes in conf.php
