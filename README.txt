@@ -1,4 +1,4 @@
-lilURL 0.1.5
+lilURL 0.1.6
 
 http://github.com/thunderrabbit/lilurl
 
@@ -29,6 +29,8 @@ To install:
 
 3. in the includes/ directory: $  cp conf.php-sample conf.php; cp mysql.php-sample mysql.php
    Edit the configuration files mysql.php and conf.php to suit your needs.
+   conf.php is also where the password for making new lil' URLs is set:
+   it explains how.
 
 4. Set up mod_rewrite, if necessary
 

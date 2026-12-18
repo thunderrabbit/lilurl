@@ -1,3 +1,8 @@
+lilURL 0.1.6
+
+* making a new lil' URL takes a password; its hash goes in conf.php
+  (see conf.php-sample).  Until you set one, nobody can make a new lil' URL
+
 lilURL 0.1.5
 
 * needs PHP 8.3, the one version both MediaWiki LTS releases run on
