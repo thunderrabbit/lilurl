@@ -11,6 +11,12 @@ class lilURL
 		$this->mysqli = mysqli_connect(MYSQL_HOST, MYSQL_USER, MYSQL_PASS, MYSQL_DB) or die('Could not connect to database');
 	}
 
+	// true if $id is the kind of id lilURL hands out: letters and digits only
+	static function is_valid_id($id)
+	{
+		return is_string($id) && preg_match('/^[a-zA-Z0-9]+$/D', $id) === 1;
+	}
+
 	// return the id for a given url (or -1 if the url doesn't exist)
 	function get_id($url)
 	{

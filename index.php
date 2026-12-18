@@ -6,12 +6,6 @@ require_once 'includes/lilurl.php'; // <- lilURL class file
 $lilurl = new lilURL();
 $msg = '';
 
-$alphanum_filter = array(
-    'options' => array(
-        'regexp' =>  "%[a-zA-Z0-9]*%"
-    ),
-);
-
 // if the form has been submitted
 if ( isset($_POST['longurl']) )
 {
@@ -25,13 +19,17 @@ if ( isset($_POST['longurl']) )
 		$url_ok = true;
 
 	    	$longurl = trim($longurl);
-	        $manual_id = filter_input(INPUT_POST, 'manual_id', FILTER_VALIDATE_REGEXP, $alphanum_filter);
+		$manual_id = filter_input(INPUT_POST, 'manual_id');
+		$manual_id = is_string($manual_id) ? trim($manual_id) : '';
 
 	    	// set the protocol to not ok by default
 	    	$protocol_ok = false;
 	    	$string_ok = false;
 	    	$url_len_ok = false;
 	    	$manual_id_len_ok = false;
+
+	    	// an empty id means "pick the next one for me"
+	    	$manual_id_ok = ($manual_id == '' || lilURL::is_valid_id($manual_id));
 
 	    	$url_len = strlen($longurl);
 	    	$url_len_ok = (29 < $url_len && $url_len < 220);
@@ -88,6 +86,10 @@ if ( isset($_POST['longurl']) )
 	{
 		$msg = '<p class="error">ids are meant to be short!</p>';
 	}
+	elseif (!$manual_id_ok)
+	{
+		$msg = '<p class="error">ids can only have letters and numbers</p>';
+	}
 	elseif (!$string_ok)
 	{
 		$msg = "<p class='error'>Sorry!  URLs only work for specific cases, such as $allowed_strings[0]</p>";
@@ -126,35 +128,30 @@ else // if the form hasn't been submitted, look for an id to redirect to
 {
 	if ( isset($_GET['id']) ) // check GET first
 	{
-	        $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_REGEXP, $alphanum_filter);
-//		if(!empty($id))
-//		  {
-//		    $id = mysql_real_escape_string($id);
-//		  }
+		$id = filter_input(INPUT_GET, 'id');
 	}
 	elseif ( isset($_POST['id']) ) // check POST as well
 	{
-	        $id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_REGEXP, $alphanum_filter);
-//		if(!empty($id))
-//		  {
-//		    $id = mysql_real_escape_string($id);
-//		  }
+		$id = filter_input(INPUT_POST, 'id');
 	}
 	elseif ( REWRITE ) // check the URI if we're using mod_rewrite
 	{
 		$explodo = explode('/', $_SERVER['REQUEST_URI']);
-		$id = filter_var($explodo[count($explodo)-1], FILTER_VALIDATE_REGEXP, $alphanum_filter);
-//		$id = mysql_real_escape_string($id);
+		$id = $explodo[count($explodo)-1];
 	}
 	else // otherwise, just make it empty
 	{
 		$id = '';
 	}
 
+	// an id sent as id[]=x arrives as something other than a string
+	$id = is_string($id) ? trim($id) : '';
+
 	// if the id isn't empty and it's not this file, redirect to its url
 	if ( $id != '' && $id != basename($_SERVER['PHP_SELF']) )
 	{
-		$location = $lilurl->get_url($id);
+		// an id with anything but letters and digits can't be in the database
+		$location = lilURL::is_valid_id($id) ? $lilurl->get_url($id) : -1;
 		
 		if ( $location != -1 )
 		{
