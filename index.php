@@ -55,22 +55,8 @@ if ( isset($_POST['longurl']) )
 	    		$protocol_ok = true;
 	    	}
 
-	    	// if there's a list of allowed strings, check to make sure they are included in the URL
-	    	if(count($allowed_strings))
-	    	{
-	    		foreach ($allowed_strings as $as)
-	    		{
-	    			if ( strpos  ( strtolower($longurl), strtolower($as)))
-	    			{
-	    				$string_ok = true;
-	    				break;
-	    			}
-	    		}
-	    	}
-	    	else	// no strings to check so don't worry
-	    	{
-	    		$string_ok = true;
-	    	}
+	    	// if there's a list of allowed strings, the URL must be on one of those hosts and paths
+	    	$string_ok = lilURL::url_is_allowed($longurl, $allowed_strings);
 	}
 
 	// errorcheckin'

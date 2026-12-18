@@ -27,6 +27,49 @@ class lilURL
 		return $parts[count($parts) - 1];
 	}
 
+	// true if $url may be shortened, going by the $allowed_strings in conf.php
+	//
+	// each allowed string is a host, optionally followed by the start of a path:
+	// 'mydomain.com/wiki/' allows https://mydomain.com/wiki/Page and
+	// https://www.mydomain.com/wiki/Page, and nothing on any other host.
+	// (looking for the string anywhere in the url is not enough:
+	//  https://elsewhere.example/?mydomain.com/wiki/ contains it too)
+	static function url_is_allowed($url, $allowed_strings)
+	{
+		// no strings to check, so don't worry
+		if ( !count($allowed_strings) )
+		{
+			return true;
+		}
+
+		// browsers read a backslash as /, which moves the host; and user@host hides the real one
+		$parts = parse_url($url);
+		if ( !is_array($parts) || !isset($parts['host']) || isset($parts['user']) || strpos($url, '\\') !== false )
+		{
+			return false;
+		}
+
+		$host = strtolower($parts['host']);
+		$path = strtolower(isset($parts['path']) ? $parts['path'] : '/');
+
+		foreach ( $allowed_strings as $as )
+		{
+			$as = strtolower($as);
+			$slash = strpos($as, '/');
+			$as_host = ($slash === false) ? $as : substr($as, 0, $slash);
+			$as_path = ($slash === false) ? '/' : substr($as, $slash);
+
+			$host_ok = ($host == $as_host || str_ends_with($host, '.'.$as_host));
+
+			if ( $host_ok && str_starts_with($path, $as_path) )
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	// return the id for a given url (or -1 if the url doesn't exist)
 	function get_id($url)
 	{

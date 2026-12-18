@@ -44,5 +44,22 @@ check('no id at the site root',      '',    lilURL::id_from_uri('/'));
 check('no id at the root with query', '',   lilURL::id_from_uri('/?id'));
 check('no id in an empty address',   '',    lilURL::id_from_uri(''));
 
+// an allowed string is a host and the start of a path, not text to find anywhere
+$art = array('robnugen.com/wiki/Art');
+check('url on the allowed host',       true,  lilURL::url_is_allowed('https://robnugen.com/wiki/Art:Maze', $art));
+check('url on a subdomain',            true,  lilURL::url_is_allowed('https://art.robnugen.com/wiki/Art:Maze', $art));
+check('host in upper case',            true,  lilURL::url_is_allowed('https://ART.RobNugen.com/wiki/Art:Maze', $art));
+check('wrong path on the right host',  false, lilURL::url_is_allowed('https://art.robnugen.com/w/index.php', $art));
+check('string hidden in a query',      false, lilURL::url_is_allowed('https://evil.example/?robnugen.com/wiki/Art', $art));
+check('string hidden in a path',       false, lilURL::url_is_allowed('https://evil.example/robnugen.com/wiki/Art', $art));
+check('host that only ends the same',  false, lilURL::url_is_allowed('https://evilrobnugen.com/wiki/Art', $art));
+check('allowed host as a user name',   false, lilURL::url_is_allowed('https://robnugen.com@evil.example/wiki/Art', $art));
+check('backslash before the host',     false, lilURL::url_is_allowed('https://evil.example\\@robnugen.com/wiki/Art', $art));
+check('not a url at all',              false, lilURL::url_is_allowed('robnugen.com/wiki/Art', $art));
+check('host alone allows any path',    true,  lilURL::url_is_allowed('https://www.mydomain.com/anything', array('mydomain.com')));
+check('host and slash allows any path', true, lilURL::url_is_allowed('https://mydomain.com/anything', array('mydomain.com/')));
+check('second string in the list',     true,  lilURL::url_is_allowed('https://b.example/x', array('a.example/', 'b.example/')));
+check('empty list allows everything',  true,  lilURL::url_is_allowed('https://evil.example/', array()));
+
 echo $failures ? "\n$failures FAILED\n" : "\nall ok\n";
 exit($failures ? 1 : 0);
