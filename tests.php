@@ -1,5 +1,7 @@
 <?php /* tests.php ( checks for the parts of lilURL that need no database ) */
 
+declare(strict_types=1);
+
 // run from the command line:  php tests.php
 
 if ( PHP_SAPI != 'cli' )
@@ -11,7 +13,7 @@ require_once 'includes/lilurl.php';
 
 $failures = 0;
 
-function check($what, $expected, $actual)
+function check(string $what, mixed $expected, mixed $actual): void
 {
 	global $failures;
 
@@ -45,7 +47,7 @@ check('no id at the root with query', '',   lilURL::id_from_uri('/?id'));
 check('no id in an empty address',   '',    lilURL::id_from_uri(''));
 
 // an allowed string is a host and the start of a path, not text to find anywhere
-$art = array('robnugen.com/wiki/Art');
+$art = ['robnugen.com/wiki/Art'];
 check('url on the allowed host',       true,  lilURL::url_is_allowed('https://robnugen.com/wiki/Art:Maze', $art));
 check('url on a subdomain',            true,  lilURL::url_is_allowed('https://art.robnugen.com/wiki/Art:Maze', $art));
 check('host in upper case',            true,  lilURL::url_is_allowed('https://ART.RobNugen.com/wiki/Art:Maze', $art));
@@ -56,10 +58,29 @@ check('host that only ends the same',  false, lilURL::url_is_allowed('https://ev
 check('allowed host as a user name',   false, lilURL::url_is_allowed('https://robnugen.com@evil.example/wiki/Art', $art));
 check('backslash before the host',     false, lilURL::url_is_allowed('https://evil.example\\@robnugen.com/wiki/Art', $art));
 check('not a url at all',              false, lilURL::url_is_allowed('robnugen.com/wiki/Art', $art));
-check('host alone allows any path',    true,  lilURL::url_is_allowed('https://www.mydomain.com/anything', array('mydomain.com')));
-check('host and slash allows any path', true, lilURL::url_is_allowed('https://mydomain.com/anything', array('mydomain.com/')));
-check('second string in the list',     true,  lilURL::url_is_allowed('https://b.example/x', array('a.example/', 'b.example/')));
-check('empty list allows everything',  true,  lilURL::url_is_allowed('https://evil.example/', array()));
+check('host alone allows any path',    true,  lilURL::url_is_allowed('https://www.mydomain.com/anything', ['mydomain.com']));
+check('host and slash allows any path', true, lilURL::url_is_allowed('https://mydomain.com/anything', ['mydomain.com/']));
+check('second string in the list',     true,  lilURL::url_is_allowed('https://b.example/x', ['a.example/', 'b.example/']));
+check('empty list allows everything',  true,  lilURL::url_is_allowed('https://evil.example/', []));
+
+// an allowed protocol is how the url has to start
+check('https when https is allowed',   true,  lilURL::protocol_is_allowed('https://a.example/', ['https:']));
+check('upper case protocol',           true,  lilURL::protocol_is_allowed('HTTPS://a.example/', ['https:']));
+check('http when only https is',       false, lilURL::protocol_is_allowed('http://a.example/', ['https:']));
+check('javascript: is never listed',   false, lilURL::protocol_is_allowed('javascript:alert(1)', ['http:', 'https:']));
+check('second protocol in the list',   true,  lilURL::protocol_is_allowed('http://a.example/', ['https:', 'http:']));
+check('empty list allows any protocol', true, lilURL::protocol_is_allowed('ftp://a.example/', []));
+
+// automatic ids count up through 0-9 then a-z, like an odometer
+foreach ( [
+	'0' => '1', '8' => '9', '9' => 'a', 'a' => 'b', 'y' => 'z', 'z' => '00',
+	'09' => '0a', '0z' => '10', '19' => '1a', 'az' => 'b0', 'zz' => '000',
+	'z9' => 'za', 'zzz' => '0000', '1zz' => '200', 'c16' => 'c17', '9z' => 'a0', '99' => '9a',
+] as $id => $after )
+{
+	check("id after $id", $after, lilURL::id_after((string) $id));
+}
+check('id after a character that is not a digit', 'b0', lilURL::id_after('aZ'));
 
 echo $failures ? "\n$failures FAILED\n" : "\nall ok\n";
 exit($failures ? 1 : 0);

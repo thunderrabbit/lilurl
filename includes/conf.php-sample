@@ -9,16 +9,16 @@ require_once 'mysql.php';	// separate file so I can use just the DB info for a m
 define('REWRITE', true);
 
 // allow urls that begin with these strings
-// $allowed_protocols = array('http:', 'https:', 'mailto:');
-$allowed_protocols = array('https:');
+// $allowed_protocols = ['http:', 'https:', 'mailto:'];
+$allowed_protocols = ['https:'];
 
 // only shorten URLs on these hosts (and their subdomains).  A path after the host
 // narrows it further: 'mydomain.com/wiki/' allows https://www.mydomain.com/wiki/Page
 // but not https://www.mydomain.com/blog/
-$allowed_strings = array('mydomain.com/');
+$allowed_strings = ['mydomain.com/'];
 
 // uncomment the line below to skip the protocol check
-// $allowed_procotols = array();
+// $allowed_protocols = [];
 
 // uncomment the line below to skip the URL check
-// $allowed_strings = array();
+// $allowed_strings = [];

@@ -1,16 +1,24 @@
 <?php /* index.php ( lilURL implementation ) */
 
+declare(strict_types=1);
+
 require_once 'includes/conf.php'; // <- site-specific settings
 require_once 'includes/lilurl.php'; // <- lilURL class file
 
-$lilurl = new lilURL();
-$msg = '';
-
 // make text safe to print inside the page
-function h($text)
+function h(string|int $text): string
 {
 	return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
 }
+
+// a message for the top of the page.  $html is printed as it is, so h() anything in it
+function message(string $class, string $html): string
+{
+	return '<p class="'.$class.'">'.$html.'</p>';
+}
+
+$lilurl = new lilURL();
+$msg = '';
 
 // this script's own address.  (not PHP_SELF: that also carries anything
 // a visitor adds after index.php/, and it is printed into the forms below)
@@ -19,144 +27,84 @@ $self = $_SERVER['SCRIPT_NAME'];
 // if the form has been submitted
 if ( isset($_POST['longurl']) )
 {
+	// (a field sent as longurl[]=x arrives as something other than a string)
 	$longurl = filter_input(INPUT_POST, 'longurl', FILTER_VALIDATE_URL);
-	if(empty($longurl))
+	$longurl = is_string($longurl) ? trim($longurl) : '';
+
+	// an empty id means "pick the next one for me"
+	$manual_id = filter_input(INPUT_POST, 'manual_id');
+	$manual_id = is_string($manual_id) ? trim($manual_id) : '';
+
+	// errorcheckin': the first thing wrong with what was sent, or null if it looks good
+	$problem = match (true)
 	{
-		$url_ok = false;
+		$longurl === ''
+			=> 'Invalid URL',
+		strlen($longurl) < 30 || strlen($longurl) > 219
+			=> 'You call that a URL???',
+		strlen($manual_id) > 24
+			=> 'ids are meant to be short!',
+		$manual_id !== '' && !lilURL::is_valid_id($manual_id)
+			=> 'ids can only have letters and numbers',
+		!lilURL::url_is_allowed($longurl, $allowed_strings)
+			=> 'Sorry!  URLs only work for specific cases, such as '.h($allowed_strings[0]),
+		!lilURL::protocol_is_allowed($longurl, $allowed_protocols)
+			=> 'Invalid protocol!',
+		default
+			=> null,
+	};
+
+	if ( $problem !== null )
+	{
+		$msg = message('error', $problem);
 	}
-	else
-	{
-		$url_ok = true;
-
-	    	$longurl = trim($longurl);
-		$manual_id = filter_input(INPUT_POST, 'manual_id');
-		$manual_id = is_string($manual_id) ? trim($manual_id) : '';
-
-	    	// set the protocol to not ok by default
-	    	$protocol_ok = false;
-	    	$string_ok = false;
-	    	$url_len_ok = false;
-	    	$manual_id_len_ok = false;
-
-	    	// an empty id means "pick the next one for me"
-	    	$manual_id_ok = ($manual_id == '' || lilURL::is_valid_id($manual_id));
-
-	    	$url_len = strlen($longurl);
-	    	$url_len_ok = (29 < $url_len && $url_len < 220);
-
-	    	$manual_id_len = strlen($manual_id);
-	    	$manual_id_len_ok = ($manual_id_len < 25);
-
-	    	// if there's a list of allowed protocols, 
-	    	// check to make sure that the user's url uses one of them
-	    	if ( count($allowed_protocols) )
-	    	{
-	    		foreach ( $allowed_protocols as $ap )
-	    		{
-	    			if ( strtolower(substr($longurl, 0, strlen($ap))) == strtolower($ap) )
-	    			{
-	    				$protocol_ok = true;
-	    				break;
-	    			}
-	    		}
-	    	}
-	    	else // if there's no protocol list, screw all that
-	    	{
-	    		$protocol_ok = true;
-	    	}
-
-	    	// if there's a list of allowed strings, the URL must be on one of those hosts and paths
-	    	$string_ok = lilURL::url_is_allowed($longurl, $allowed_strings);
-	}
-
-	// errorcheckin'
-	if (!$url_ok)
-	{
-		$msg = '<p class="error">Invalid URL</p>';
-	}
-	elseif (!$url_len_ok)
-	{
-		$msg = '<p class="error">You call that a URL???</p>';
-	}
-	elseif (!$manual_id_len_ok)
-	{
-		$msg = '<p class="error">ids are meant to be short!</p>';
-	}
-	elseif (!$manual_id_ok)
-	{
-		$msg = '<p class="error">ids can only have letters and numbers</p>';
-	}
-	elseif (!$string_ok)
-	{
-		$msg = "<p class='error'>Sorry!  URLs only work for specific cases, such as " . h($allowed_strings[0]) . "</p>";
-	}
-	elseif ( !$protocol_ok )
-	{
-		$msg = '<p class="error">Invalid protocol!</p>';
-	}	
-
 	// Looks good above!  Add the url to the database
-	elseif ( $protocol_ok && $string_ok && $lilurl->add_url($longurl,$manual_id,$msg) )
+	elseif ( $lilurl->add_url($longurl, $manual_id, $note) )
 	{
-		if ( REWRITE ) // mod_rewrite style link
+		$id = $lilurl->get_id($longurl);
+
+		$url = 'https://'.$_SERVER['SERVER_NAME'].(
+			REWRITE
+				? rtrim(dirname($self), '/').'/'.$id // mod_rewrite style link
+				: $self.'?id='.$id                   // regular GET style link
+		);
+
+		// if add_url left a $note, it was a non-critical error.  pass it on.
+		if ( $note )
 		{
-			$url = 'https://'.$_SERVER['SERVER_NAME'].dirname($self).$lilurl->get_id($longurl);
-		}
-		else // regular GET style link
-		{
-			$url = 'https://'.$_SERVER['SERVER_NAME'].$self.'?id='.$lilurl->get_id($longurl);
+			$msg = message('error', h($note));
 		}
 
-		// if there's a $msg returned by add_url, it was a non-critical error.  pass it on.
-		if($msg)
-		{ 
-			$msg = "<p class='error'>" . h($msg) . "</p>";
-		}
-
-		$msg .= '<p class="success">Your lil&#180; URL is: <a href="'.h($url).'">'.h($url).'</a></p>';
+		$msg .= message('success', 'Your lil&#180; URL is: <a href="'.h($url).'">'.h($url).'</a>');
 	}
 	else
 	{
-		$msg = '<p class="error">Creation of your lil&#180; URL failed for some reason.</p>';
+		$msg = message('error', 'Creation of your lil&#180; URL failed for some reason.');
 	}
 }
 else // if the form hasn't been submitted, look for an id to redirect to
 {
-	if ( isset($_GET['id']) ) // check GET first
-	{
-		$id = filter_input(INPUT_GET, 'id');
-	}
-	elseif ( isset($_POST['id']) ) // check POST as well
-	{
-		$id = filter_input(INPUT_POST, 'id');
-	}
-	elseif ( REWRITE ) // check the URI if we're using mod_rewrite
-	{
-		$id = lilURL::id_from_uri($_SERVER['REQUEST_URI']);
-	}
-	else // otherwise, just make it empty
-	{
-		$id = '';
-	}
+	// check GET first, then POST, then the address itself if we're using mod_rewrite
+	$id = filter_input(INPUT_GET, 'id')
+		?? filter_input(INPUT_POST, 'id')
+		?? (REWRITE ? lilURL::id_from_uri($_SERVER['REQUEST_URI']) : '');
 
 	// an id sent as id[]=x arrives as something other than a string
 	$id = is_string($id) ? trim($id) : '';
 
 	// if the id isn't empty and it's not this file, redirect to its url
-	if ( $id != '' && $id != basename($self) )
+	if ( $id !== '' && $id !== basename($self) )
 	{
 		// an id with anything but letters and digits can't be in the database
-		$location = lilURL::is_valid_id($id) ? $lilurl->get_url($id) : -1;
-		
-		if ( $location != -1 )
+		$location = lilURL::is_valid_id($id) ? $lilurl->get_url($id) : lilURL::NOT_FOUND;
+
+		if ( $location !== lilURL::NOT_FOUND )
 		{
 			header('Location: '.$location);
 			exit;
 		}
-		else
-		{
-			$msg = '<p class="error">Sorry, but that lil&#180; URL isn\'t in our database.</p>';
-		}
+
+		$msg = message('error', 'Sorry, but that lil&#180; URL isn\'t in our database.');
 	}
 }
 
@@ -172,7 +120,7 @@ $next_id = $lilurl->get_next_id();
 
 <html>
 	<head>
-		<title><?php echo PAGE_TITLE; ?></title>
+		<title><?= PAGE_TITLE ?></title>
 		
 		<style type="text/css">
 		body {
@@ -242,25 +190,25 @@ $next_id = $lilurl->get_next_id();
 	
 	<body onload="document.getElementById('longurl').focus()">
 		
-		<h1><?php echo PAGE_TITLE; ?></h1>
+		<h1><?= PAGE_TITLE ?></h1>
 		
-		<?php echo $msg; ?>
+		<?= $msg ?>
 		
-		<form action="<?php echo h($self); ?>" method="post">
+		<form action="<?= h($self) ?>" method="post">
 			<fieldset>
 				<label for="longurl">Enter a long URL:</label>
 				<input type="text" name="longurl" id="longurl" />
 			</fieldset>
 			<fieldset>
 				<label for="manual_id">Desired short id:</label>
-				<input type="text" name="manual_id" id="manual_id" /> next: <?php echo h($next_id); ?>
+				<input type="text" name="manual_id" id="manual_id" /> next: <?= h($next_id) ?>
 			</fieldset>
 			<fieldset>
 				<input type="submit" name="submit" id="submit" value="Make it lil&#180;!" />
 			</fieldset>
 		</form>&nbsp;
 
-		<form action="<?php echo h($self); ?>" method="post">
+		<form action="<?= h($self) ?>" method="post">
 			<fieldset>
 				<label for="id">Or enter an id:</label>
 				<input type="text" name="id" id="id" />
