@@ -1,4 +1,4 @@
-lilURL 0.1.3
+lilURL 0.1.4
 
 http://github.com/thunderrabbit/lilurl
 
