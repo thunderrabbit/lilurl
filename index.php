@@ -120,7 +120,7 @@ $next_id = $lilurl->get_next_id();
 
 <html>
 	<head>
-		<title><?= PAGE_TITLE ?></title>
+		<title><?php echo PAGE_TITLE; ?></title>
 		
 		<style type="text/css">
 		body {
@@ -190,25 +190,25 @@ $next_id = $lilurl->get_next_id();
 	
 	<body onload="document.getElementById('longurl').focus()">
 		
-		<h1><?= PAGE_TITLE ?></h1>
+		<h1><?php echo PAGE_TITLE; ?></h1>
 		
-		<?= $msg ?>
+		<?php echo $msg; ?>
 		
-		<form action="<?= h($self) ?>" method="post">
+		<form action="<?php echo h($self); ?>" method="post">
 			<fieldset>
 				<label for="longurl">Enter a long URL:</label>
 				<input type="text" name="longurl" id="longurl" />
 			</fieldset>
 			<fieldset>
 				<label for="manual_id">Desired short id:</label>
-				<input type="text" name="manual_id" id="manual_id" /> next: <?= h($next_id) ?>
+				<input type="text" name="manual_id" id="manual_id" /> next: <?php echo h($next_id); ?>
 			</fieldset>
 			<fieldset>
 				<input type="submit" name="submit" id="submit" value="Make it lil&#180;!" />
 			</fieldset>
 		</form>&nbsp;
 
-		<form action="<?= h($self) ?>" method="post">
+		<form action="<?php echo h($self); ?>" method="post">
 			<fieldset>
 				<label for="id">Or enter an id:</label>
 				<input type="text" name="id" id="id" />
