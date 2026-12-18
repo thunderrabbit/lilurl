@@ -151,6 +151,7 @@ else // if the form hasn't been submitted, look for an id to redirect to
 		if ( $location != -1 )
 		{
 			header('Location: '.$location);
+			exit;
 		}
 		else
 		{
