@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-require_once 'includes/conf.php'; // <- site-specific settings
-require_once 'includes/lilurl.php'; // <- lilURL class file
+// this folder is all the web server serves; everything else lives one level up
+require_once __DIR__.'/../includes/conf.php'; // <- site-specific settings
+require_once __DIR__.'/../includes/lilurl.php'; // <- lilURL class file
 
 // make text safe to print inside the page
 function h(string|int $text): string

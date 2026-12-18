@@ -1,0 +1,3 @@
+# every address that is not a real file here is a short id for index.php
+RewriteEngine On
+RewriteRule (.*) index.php
