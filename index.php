@@ -20,6 +20,10 @@ function message(string $class, string $html): string
 $lilurl = new lilURL();
 $msg = '';
 
+// the hash of the password that making a new lil' URL takes.  A conf.php from
+// before 0.1.6 doesn't have one, and without one nobody can make a new lil' URL
+$password_hash = defined('CREATE_PASSWORD_HASH') ? CREATE_PASSWORD_HASH : '';
+
 // this script's own address.  (not PHP_SELF: that also carries anything
 // a visitor adds after index.php/, and it is printed into the forms below)
 $self = $_SERVER['SCRIPT_NAME'];
@@ -38,6 +42,10 @@ if ( isset($_POST['longurl']) )
 	// errorcheckin': the first thing wrong with what was sent, or null if it looks good
 	$problem = match (true)
 	{
+		$password_hash === ''
+			=> 'Making new lil&#180; URLs is switched off here',
+		!lilURL::password_is_right(filter_input(INPUT_POST, 'password'), $password_hash)
+			=> 'Wrong password',
 		$longurl === ''
 			=> 'Invalid URL',
 		strlen($longurl) < 30 || strlen($longurl) > 219
@@ -188,25 +196,31 @@ $next_id = $lilurl->get_next_id();
 
 	</head>
 	
-	<body onload="document.getElementById('longurl').focus()">
+	<body>
 		
 		<h1><?php echo PAGE_TITLE; ?></h1>
 		
 		<?php echo $msg; ?>
 		
+<?php if ( $password_hash !== '' ): ?>
 		<form action="<?php echo h($self); ?>" method="post">
 			<fieldset>
 				<label for="longurl">Enter a long URL:</label>
-				<input type="text" name="longurl" id="longurl" />
+				<input type="text" name="longurl" id="longurl" autofocus="autofocus" />
 			</fieldset>
 			<fieldset>
 				<label for="manual_id">Desired short id:</label>
 				<input type="text" name="manual_id" id="manual_id" /> next: <?php echo h($next_id); ?>
 			</fieldset>
 			<fieldset>
+				<label for="password">Password:</label>
+				<input type="password" name="password" id="password" autocomplete="current-password" />
+			</fieldset>
+			<fieldset>
 				<input type="submit" name="submit" id="submit" value="Make it lil&#180;!" />
 			</fieldset>
 		</form>&nbsp;
+<?php endif; ?>
 
 		<form action="<?php echo h($self); ?>" method="post">
 			<fieldset>

@@ -5,6 +5,24 @@ define('PAGE_TITLE', 'lil&#180; URL Generator');
 
 require_once 'mysql.php';	// separate file so I can use just the DB info for a mediawiki extension that talks to this table
 
+// making a new lil' URL takes a password.  Its hash goes here, never the password.
+// While this is empty, nobody can make a new lil' URL (the ones already made
+// keep working).
+//
+// To make the hash, run this line in a shell, then paste the password and press Enter:
+//
+//   php -r 'echo password_hash(rtrim(fgets(STDIN), "\r\n"), PASSWORD_ARGON2ID, ["memory_cost" => 1024, "time_cost" => 1, "threads" => 1]), "\n";'
+//
+// It prints one line starting with $argon2id$ : put that between the quotes below.
+// (keep them single quotes: inside double quotes PHP would read the $ signs as variables)
+//
+// memory_cost is in KiB, so that is 1 MB and one pass: a wrong guess costs the
+// server almost nothing, and so does a guesser.  That is only safe with a long
+// random password from a password manager; nothing here slows guessing down.
+// For a password a person could remember, leave the [...] options out, which
+// gives PHP's much heavier defaults.  Any hash password_hash() makes will work.
+define('CREATE_PASSWORD_HASH', '');
+
 // use mod_rewrite?
 define('REWRITE', true);
 

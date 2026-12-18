@@ -51,6 +51,13 @@ class lilURL
 		return $parts[count($parts) - 1];
 	}
 
+	// true if $password is the one that $hash (made by password_hash) was made from.
+	// with no hash there is no right password: nobody may make a new lil' URL
+	public static function password_is_right(mixed $password, string $hash): bool
+	{
+		return $hash !== '' && is_string($password) && password_verify($password, $hash);
+	}
+
 	// true if $url starts with one of the $allowed_protocols in conf.php, such as 'https:'
 	// (an empty list allows every protocol)
 	public static function protocol_is_allowed(string $url, array $allowed_protocols): bool

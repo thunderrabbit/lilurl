@@ -71,6 +71,17 @@ check('javascript: is never listed',   false, lilURL::protocol_is_allowed('javas
 check('second protocol in the list',   true,  lilURL::protocol_is_allowed('http://a.example/', ['https:', 'http:']));
 check('empty list allows any protocol', true, lilURL::protocol_is_allowed('ftp://a.example/', []));
 
+// making a new lil' URL takes the password whose hash is in conf.php
+$hash = password_hash('correct horse', PASSWORD_BCRYPT, ['cost' => 4]);
+check('the right password',            true,  lilURL::password_is_right('correct horse', $hash));
+check('a wrong password',              false, lilURL::password_is_right('correct horsf', $hash));
+check('no password',                   false, lilURL::password_is_right('', $hash));
+check('no password field at all',      false, lilURL::password_is_right(null, $hash));
+check('password sent as password[]=x', false, lilURL::password_is_right(false, $hash));
+check('no hash set, any password',     false, lilURL::password_is_right('correct horse', ''));
+check('no hash set, no password',      false, lilURL::password_is_right('', ''));
+check('a hash that is not a hash',     false, lilURL::password_is_right('correct horse', 'correct horse'));
+
 // automatic ids count up through 0-9 then a-z, like an odometer
 foreach ( [
 	'0' => '1', '8' => '9', '9' => 'a', 'a' => 'b', 'y' => 'z', 'z' => '00',
