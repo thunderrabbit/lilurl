@@ -51,6 +51,26 @@ class lilURL
 		return $parts[count($parts) - 1];
 	}
 
+	// true if $url starts with one of the $allowed_protocols in conf.php, such as 'https:'
+	// (an empty list allows every protocol)
+	public static function protocol_is_allowed(string $url, array $allowed_protocols): bool
+	{
+		if ( !$allowed_protocols )
+		{
+			return true;
+		}
+
+		foreach ( $allowed_protocols as $ap )
+		{
+			if ( str_starts_with(strtolower($url), strtolower($ap)) )
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	// true if $url may be shortened, going by the $allowed_strings in conf.php
 	//
 	// each allowed string is a host, optionally followed by the start of a path:

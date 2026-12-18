@@ -61,6 +61,14 @@ check('host and slash allows any path', true, lilURL::url_is_allowed('https://my
 check('second string in the list',     true,  lilURL::url_is_allowed('https://b.example/x', array('a.example/', 'b.example/')));
 check('empty list allows everything',  true,  lilURL::url_is_allowed('https://evil.example/', array()));
 
+// an allowed protocol is how the url has to start
+check('https when https is allowed',   true,  lilURL::protocol_is_allowed('https://a.example/', array('https:')));
+check('upper case protocol',           true,  lilURL::protocol_is_allowed('HTTPS://a.example/', array('https:')));
+check('http when only https is',       false, lilURL::protocol_is_allowed('http://a.example/', array('https:')));
+check('javascript: is never listed',   false, lilURL::protocol_is_allowed('javascript:alert(1)', array('http:', 'https:')));
+check('second protocol in the list',   true,  lilURL::protocol_is_allowed('http://a.example/', array('https:', 'http:')));
+check('empty list allows any protocol', true, lilURL::protocol_is_allowed('ftp://a.example/', array()));
+
 // automatic ids count up through 0-9 then a-z, like an odometer
 foreach ( array(
 	'0' => '1', '8' => '9', '9' => 'a', 'a' => 'b', 'y' => 'z', 'z' => '00',
