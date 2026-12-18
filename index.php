@@ -6,6 +6,16 @@ require_once 'includes/lilurl.php'; // <- lilURL class file
 $lilurl = new lilURL();
 $msg = '';
 
+// make text safe to print inside the page
+function h($text)
+{
+	return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
+}
+
+// this script's own address.  (not PHP_SELF: that also carries anything
+// a visitor adds after index.php/, and it is printed into the forms below)
+$self = $_SERVER['SCRIPT_NAME'];
+
 // if the form has been submitted
 if ( isset($_POST['longurl']) )
 {
@@ -78,7 +88,7 @@ if ( isset($_POST['longurl']) )
 	}
 	elseif (!$string_ok)
 	{
-		$msg = "<p class='error'>Sorry!  URLs only work for specific cases, such as $allowed_strings[0]</p>";
+		$msg = "<p class='error'>Sorry!  URLs only work for specific cases, such as " . h($allowed_strings[0]) . "</p>";
 	}
 	elseif ( !$protocol_ok )
 	{
@@ -90,20 +100,20 @@ if ( isset($_POST['longurl']) )
 	{
 		if ( REWRITE ) // mod_rewrite style link
 		{
-			$url = 'https://'.$_SERVER['SERVER_NAME'].dirname($_SERVER['PHP_SELF']).$lilurl->get_id($longurl);
+			$url = 'https://'.$_SERVER['SERVER_NAME'].dirname($self).$lilurl->get_id($longurl);
 		}
 		else // regular GET style link
 		{
-			$url = 'https://'.$_SERVER['SERVER_NAME'].$_SERVER['PHP_SELF'].'?id='.$lilurl->get_id($longurl);
+			$url = 'https://'.$_SERVER['SERVER_NAME'].$self.'?id='.$lilurl->get_id($longurl);
 		}
 
 		// if there's a $msg returned by add_url, it was a non-critical error.  pass it on.
 		if($msg)
 		{ 
-			$msg = "<p class='error'>" . $msg . "</p>";
+			$msg = "<p class='error'>" . h($msg) . "</p>";
 		}
 
-		$msg .= '<p class="success">Your lil&#180; URL is: <a href="'.$url.'">'.$url.'</a></p>';
+		$msg .= '<p class="success">Your lil&#180; URL is: <a href="'.h($url).'">'.h($url).'</a></p>';
 	}
 	else
 	{
@@ -133,7 +143,7 @@ else // if the form hasn't been submitted, look for an id to redirect to
 	$id = is_string($id) ? trim($id) : '';
 
 	// if the id isn't empty and it's not this file, redirect to its url
-	if ( $id != '' && $id != basename($_SERVER['PHP_SELF']) )
+	if ( $id != '' && $id != basename($self) )
 	{
 		// an id with anything but letters and digits can't be in the database
 		$location = lilURL::is_valid_id($id) ? $lilurl->get_url($id) : -1;
@@ -235,21 +245,21 @@ $next_id = $lilurl->get_next_id();
 		
 		<?php echo $msg; ?>
 		
-		<form action="<?php echo $_SERVER['PHP_SELF']?>" method="post">
+		<form action="<?php echo h($self); ?>" method="post">
 			<fieldset>
 				<label for="longurl">Enter a long URL:</label>
 				<input type="text" name="longurl" id="longurl" />
 			</fieldset>
 			<fieldset>
 				<label for="manual_id">Desired short id:</label>
-				<input type="text" name="manual_id" id="manual_id" /> next: <?=$next_id?>
+				<input type="text" name="manual_id" id="manual_id" /> next: <?php echo h($next_id); ?>
 			</fieldset>
 			<fieldset>
 				<input type="submit" name="submit" id="submit" value="Make it lil&#180;!" />
 			</fieldset>
 		</form>&nbsp;
 
-		<form action="<?php echo $_SERVER['PHP_SELF']?>" method="post">
+		<form action="<?php echo h($self); ?>" method="post">
 			<fieldset>
 				<label for="id">Or enter an id:</label>
 				<input type="text" name="id" id="id" />
